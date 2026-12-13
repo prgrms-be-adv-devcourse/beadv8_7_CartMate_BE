@@ -101,8 +101,8 @@ public class PaymentFacade {
     }
 
     @Transactional
-    public PaymentResponse refundByAdmin(Long adminId, Long paymentId, Long amount, String memo) {
-        return paymentRefundUseCase.refundByAdmin(adminId, paymentId, amount, memo);
+    public PaymentResponse refundByAdmin(Long adminId, Long paymentId, Long amount, String memo, String idempotencyKey) {
+        return paymentRefundUseCase.refundByAdmin(adminId, paymentId, amount, memo, idempotencyKey);
     }
 
     @Transactional(readOnly = true)

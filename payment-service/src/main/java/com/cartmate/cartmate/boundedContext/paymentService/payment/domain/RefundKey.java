@@ -36,9 +36,10 @@ public final class RefundKey {
         return "ITEM-CANCEL-%d-PAY%d".formatted(cancelId, paymentId);
     }
 
-    // 관리자 수동 환불: 같은 결제를 여러 번 나눠 환불할 수 있어 시각을 붙인다
-    public static String admin(Long paymentId, long requestedAtMillis) {
-        return "ADMIN-%d-%d".formatted(paymentId, requestedAtMillis);
+    // 관리자 수동 환불: 같은 결제를 여러 번 나눠 환불할 수 있어, 화면이 환불 요청마다 만든 멱등 키를 붙인다.
+    // 버튼을 두 번 누르거나 재시도해도 같은 키라 한 번만 환불된다 (예전 키 ADMIN-{결제}-{밀리초}와 겹치지 않게 KEY를 넣는다)
+    public static String admin(Long paymentId, String idempotencyKey) {
+        return "ADMIN-%d-KEY-%s".formatted(paymentId, idempotencyKey);
     }
 
     // 차감은 됐는데 주문 반영이 실패해 되돌림 (결제당 한 번)

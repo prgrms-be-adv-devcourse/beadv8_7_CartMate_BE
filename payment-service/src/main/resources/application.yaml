@@ -34,6 +34,11 @@ spring:
       observation-enabled: true
 
 custom:
+  inbox:
+    processor:
+      # 받은 이벤트(주문 취소 환불 등)를 다른 주문끼리 동시에 처리할 스레드 수. 같은 주문은 차례로.
+      # K2 측정(2026-12-10): 1 → 4에서 초당 12 → 36건. DB 커넥션 풀(기본 10)보다 넉넉히 작게 둔다
+      concurrency: ${INBOX_PROCESSOR_CONCURRENCY:4}
   wallet:
     platform-member-id: ${PLATFORM_MEMBER_ID:1} # 판매 수수료를 받는 관리자 회원 ID. 환경마다 PLATFORM_MEMBER_ID로 바꾼다
     toss:
