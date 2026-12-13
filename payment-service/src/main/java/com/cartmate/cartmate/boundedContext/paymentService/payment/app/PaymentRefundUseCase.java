@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 // 모든 환불이 지나가는 곳
 @Slf4j
@@ -150,11 +151,22 @@ public class PaymentRefundUseCase {
 
     
 
-    // 관리자 수동 환불 (부분 가능)
-    public PaymentResponse refundByAdmin(Long adminId, Long paymentId, Long amount, String memo) {
+    // 관리자 수동 환불 (부분 가능). 같은 멱등 키로 다시 오면(두 번 클릭 · 재시도) 다시 환불하지 않고 지금 결제 상태를 돌려준다.
+    // 같은 키인데 금액이 다르면 화면이 키를 잘못 재사용한 것 → 오류. 같은 키가 동시에 오면 환불 키 UNIQUE로 한쪽만 저장된다
+    public PaymentResponse refundByAdmin(Long adminId, Long paymentId, Long amount, String memo, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new ServiceException(PaymentErrorCode.PAYMENT_REFUND_IDEMPOTENCY_KEY_REQUIRED);
+        }
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new ServiceException(PaymentErrorCode.PAYMENT_NOT_FOUND));
-        String key = RefundKey.admin(paymentId, System.currentTimeMillis());
+        String key = RefundKey.admin(paymentId, idempotencyKey);
+        Optional<PaymentRefund> existing = paymentRefundRepository.findByRefundKey(key);
+        if (existing.isPresent()) {
+            if (!existing.get().getAmount().equals(amount)) {
+                throw new ServiceException(PaymentErrorCode.PAYMENT_REFUND_IDEMPOTENCY_CONFLICT);
+            }
+            return PaymentResponse.from(payment);
+        }
         refund(payment, amount, key, PaymentRefundReason.ADMIN,
                 "관리자(%d) %s".formatted(adminId, memo == null ? "" : memo));
         return PaymentResponse.from(payment);

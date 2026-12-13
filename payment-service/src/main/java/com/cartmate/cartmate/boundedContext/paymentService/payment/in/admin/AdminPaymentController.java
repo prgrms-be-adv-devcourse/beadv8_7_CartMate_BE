@@ -21,6 +21,7 @@ public class AdminPaymentController {
                                           @PathVariable Long paymentId,
                                           @Valid @RequestBody PaymentRefundRequest request) {
         return new RsData<>("200-1", "환불이 처리되었습니다.",
-                paymentFacade.refundByAdmin(admin.memberId(), paymentId, request.amount(), request.memo()));
+                paymentFacade.refundByAdmin(admin.memberId(), paymentId, request.amount(), request.memo(),
+                        request.idempotencyKey()));
     }
 }

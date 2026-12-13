@@ -20,7 +20,10 @@ public enum PaymentErrorCode implements ErrorCode {
     PAYMENT_REFUND_INVALID_AMOUNT("PAYMENT_REFUND_INVALID_AMOUNT", "환불 금액이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
     PAYMENT_REFUND_EXCEEDS_REMAINING("PAYMENT_REFUND_EXCEEDS_REMAINING", "환불 가능한 금액을 초과했습니다.", HttpStatus.CONFLICT),
     PAYMENT_REFUND_NOT_ALLOWED("PAYMENT_REFUND_NOT_ALLOWED", "공동물품 구매는 확정 후 환불할 수 없습니다.", HttpStatus.CONFLICT),
-    PAYMENT_REFUND_IN_PROGRESS("PAYMENT_REFUND_IN_PROGRESS", "이미 처리 중인 환불입니다.", HttpStatus.CONFLICT);
+    PAYMENT_REFUND_IN_PROGRESS("PAYMENT_REFUND_IN_PROGRESS", "이미 처리 중인 환불입니다.", HttpStatus.CONFLICT),
+    PAYMENT_REFUND_IDEMPOTENCY_KEY_REQUIRED("PAYMENT_REFUND_IDEMPOTENCY_KEY_REQUIRED", "환불 요청 키가 필요합니다.", HttpStatus.BAD_REQUEST),
+    // 관리자 수동 환불: 같은 멱등 키로 금액이 다른 환불을 요청함 (화면이 키를 잘못 재사용)
+    PAYMENT_REFUND_IDEMPOTENCY_CONFLICT("PAYMENT_REFUND_IDEMPOTENCY_CONFLICT", "같은 환불 요청 키로 다른 금액을 환불할 수 없습니다.", HttpStatus.CONFLICT);
 
 
     private final String code;
