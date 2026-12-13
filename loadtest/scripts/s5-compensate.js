@@ -1,4 +1,4 @@
-// S5 되돌리기 중복: 결제 10건을 만든 뒤, 결제마다 /compensate 를 100명이 동시에 호출
+// S5 되돌리기 중복: 결제 10건을 만든 뒤, 결제마다 /compensate 요청 100건을 동시에
 // 기대: 결제마다 환불 1건 · 전액 환불 · 지갑 잔액 원래대로 (verify.sql V3 · V7 · V8 · V9). 응답은 200 또는 409(처리 중). 5xx 0건
 import { check, fail } from 'k6';
 import exec from 'k6/execution';
