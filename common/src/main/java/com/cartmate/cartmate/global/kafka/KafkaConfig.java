@@ -112,8 +112,10 @@ public class KafkaConfig {
     @ConditionalOnProperty(name = "cartmate.scheduling.enabled", havingValue = "true", matchIfMissing = true)
     public InboxProcessor inboxProcessor(InboxEventRepository inboxEventRepository, InboxWorker inboxWorker,
                                          InboxProcessorProperties inboxProcessorProperties,
-                                         TraceparentSupport traceparentSupport) {
-        return new InboxProcessor(inboxEventRepository, inboxWorker, inboxProcessorProperties, traceparentSupport);
+                                         TraceparentSupport traceparentSupport,
+                                         EventEnvelopeReader envelopeReader) {
+        return new InboxProcessor(inboxEventRepository, inboxWorker, inboxProcessorProperties, traceparentSupport,
+                envelopeReader);
     }
 
     @Bean
