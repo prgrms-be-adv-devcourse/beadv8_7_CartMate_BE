@@ -43,6 +43,7 @@ dependencies {
 
     // 관측 가능성: 여기는 API만. 실제 추적기 · OTLP 내보내기 · actuator · Sentry 스타터는 각 서비스 build.gradle이 넣는다
     api 'io.micrometer:micrometer-tracing'                 // traceparent 도우미(global/observability)가 Tracer를 씀. 추적기가 없으면 NOOP
+    api 'io.micrometer:micrometer-core'                    // 인박스 대기 지표(InboxBacklogMetrics). 서비스는 actuator로 이미 갖고 있다
     compileOnly "io.sentry:sentry:${sentryVersion}"       // SentryEventFilter. Sentry가 있는 서비스에서만 빈이 생긴다
     compileOnly 'io.micrometer:context-propagation'        // 비동기 실행기에 traceId 넘기기(AsyncConfig). 있는 서비스에서만 켜진다
 

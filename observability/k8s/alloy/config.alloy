@@ -2,6 +2,7 @@
 //   로그   : 앱 네임스페이스 Pod 로그를 쿠버네티스 API로 읽음 (hostPath · 노드별 수집기 불필요) → Cloud Loki
 //   trace  : 앱 OTLP → tail sampling(오류 · 느린 trace 100%) → Cloud Tempo
 //   메트릭 : kubelet(cAdvisor · resource) · kube-state-metrics · kafka-exporter · 내장 exporter(MySQL 6 · Redis 2 · ES) → Cloud Prometheus
+//            앱 OTLP 메트릭은 인박스 대기 지표만 남긴다
 // 로그 처리 규칙은 로컬 observability/alloy/config.alloy와 같게 유지한다 (라벨 service · env · level만)
 //
 // 환경 변수 (observability/k8s/README.md)
@@ -127,8 +128,16 @@ otelcol.receiver.otlp "default" {
     endpoint = "0.0.0.0:4318"
   }
   output {
-    traces = [otelcol.processor.tail_sampling.default.input]
+    traces  = [otelcol.processor.tail_sampling.default.input]
+    metrics = [otelcol.exporter.prometheus.app.input]
   }
+}
+
+// 앱 메트릭(OTLP, 앱이 MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=true일 때만 옴) → Prometheus 형식. service.name은 job 라벨이 된다.
+// 앱은 모든 메트릭을 보내지만 아래 keep 규칙이 인박스 대기 지표만 남긴다(시계열 절약)
+otelcol.exporter.prometheus "app" {
+  include_target_info = false
+  forward_to          = [prometheus.relabel.keep.receiver]
 }
 
 otelcol.processor.tail_sampling "default" {
@@ -315,7 +324,7 @@ prometheus.relabel "keep" {
   rule {
     source_labels = ["__name__"]
     action        = "keep"
-    regex         = coalesce(sys.env("METRICS_KEEP_REGEX"), "(up|container_memory_working_set_bytes|container_cpu_usage_seconds_total|container_oom_events_total|node_memory_working_set_bytes|node_cpu_usage_seconds_total|kube_pod_container_status_restarts_total|kube_pod_container_status_last_terminated_reason|kube_pod_status_phase|kube_pod_container_resource_limits|kube_deployment_status_replicas_available|kube_node_status_condition|mysql_up|mysql_global_status_threads_connected|mysql_global_status_slow_queries|mysql_global_status_questions|mysql_global_variables_max_connections|redis_up|redis_memory_used_bytes|redis_memory_max_bytes|redis_connected_clients|redis_evicted_keys_total|kafka_brokers|kafka_consumergroup_lag|kafka_consumergroup_lag_sum|elasticsearch_cluster_health_status|elasticsearch_jvm_memory_used_bytes|elasticsearch_jvm_memory_max_bytes)")
+    regex         = coalesce(sys.env("METRICS_KEEP_REGEX"), "(up|container_memory_working_set_bytes|container_cpu_usage_seconds_total|container_oom_events_total|node_memory_working_set_bytes|node_cpu_usage_seconds_total|kube_pod_container_status_restarts_total|kube_pod_container_status_last_terminated_reason|kube_pod_status_phase|kube_pod_container_resource_limits|kube_deployment_status_replicas_available|kube_node_status_condition|mysql_up|mysql_global_status_threads_connected|mysql_global_status_slow_queries|mysql_global_status_questions|mysql_global_variables_max_connections|redis_up|redis_memory_used_bytes|redis_memory_max_bytes|redis_connected_clients|redis_evicted_keys_total|kafka_brokers|kafka_consumergroup_lag|kafka_consumergroup_lag_sum|elasticsearch_cluster_health_status|elasticsearch_jvm_memory_used_bytes|elasticsearch_jvm_memory_max_bytes|inbox_pending_events|inbox_oldest_pending_age_seconds)")
   }
   // 이름 없는 컨테이너(Pod 합계) · 빈 컨테이너 줄 제거로 시계열 절약
   rule {

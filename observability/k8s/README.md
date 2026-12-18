@@ -110,17 +110,19 @@ kubectl -n cartmate rollout restart deploy
 | `SPRING_PROFILES_ACTIVE` | `prod` (로그가 JSON으로 나옴) |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://alloy.monitoring.svc:4318/v1/traces` |
 | `TRACING_SAMPLING` | `1.0` (그대로. 남길 trace는 Alloy가 고름) |
+| `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED` · `_URL` · `_STEP` · `_BASE_TIME_UNIT` | `true` · `http://alloy.monitoring.svc:4318/v1/metrics` · `60s` · `seconds` (Alloy는 인박스 대기 지표만 남김) |
 | `SENTRY_DSN` · `SENTRY_ENVIRONMENT` | Sentry DSN · `prod` |
 
 ## 5. Grafana Cloud 화면 설정
 
 ```bash
-GRAFANA_URL=https://<스택>.grafana.net GRAFANA_TOKEN=<cartmate-setup 토큰> LOKI_UID=<Loki 데이터 소스 uid> \
+GRAFANA_URL=https://<스택>.grafana.net GRAFANA_TOKEN=<cartmate-setup 토큰> LOKI_UID=<Loki 데이터 소스 uid> PROM_UID=<Prometheus 데이터 소스 uid> \
   bash observability/grafana-cloud/apply.sh
 ```
 
-- 폴더 CartMate · 대시보드 "CartMate 서비스 개요" · 알림 3개를 넣는다 (다시 실행해도 덮어쓰기)
-- Loki 데이터 소스 uid는 보통 `grafanacloud-logs` (Connections → Data sources → `grafanacloud-…-logs` → 주소창 `/datasources/edit/<uid>`)
+- 폴더 CartMate · 대시보드 "CartMate 서비스 개요" · 알림 4개(로그 3개 + 인박스 적체)를 넣는다 (다시 실행해도 덮어쓰기)
+- Loki 데이터 소스 uid는 보통 `grafanacloud-logs`, Prometheus는 `grafanacloud-prom` (Connections → Data sources → `grafanacloud-…-logs` / `-prom` → 주소창 `/datasources/edit/<uid>`)
+- 인박스 적체 알림은 앱 메트릭(`inbox_oldest_pending_age_seconds`)을 쓴다. 앱이 메트릭을 Alloy로 보내야 한다(`k8s/config.yaml`의 `MANAGEMENT_OTLP_METRICS_EXPORT_*`, Alloy를 먼저 띄운 뒤 앱 재시작)
 - 로그의 traceId → Tempo 링크는 Cloud 기본 데이터 소스에 이미 있다 (Cloud 관리 데이터 소스라 수정 불가 · 불필요)
 
 알림 받는 곳 (화면에서 한 번만):
