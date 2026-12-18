@@ -1,0 +1,43 @@
+{
+  "uid": "cartmate-inbox-backlog",
+  "title": "인박스 적체 (이벤트 처리 지연)",
+  "ruleGroup": "cartmate-business",
+  "folderUID": "__FOLDER_UID__",
+  "orgID": 1,
+  "condition": "C",
+  "noDataState": "OK",
+  "execErrState": "Error",
+  "for": "5m",
+  "labels": { "severity": "warning" },
+  "annotations": {
+    "summary": "{{ $labels.job }}에서 인박스 이벤트가 {{ humanizeDuration $values.B.Value }} 동안 처리되지 않고 기다리고 있습니다. Kafka lag은 0이어도 받은 이벤트(주문 취소 → 환불 등)가 늦게 처리되는 중입니다.",
+    "description": "Prometheus: inbox_oldest_pending_age_seconds · inbox_pending_events (job=서비스). 인박스 처리 로그(inbox.process trace) · DB 커넥션 풀 · 실패 재시도(inbox_event.attempts) 확인"
+  },
+  "data": [
+    {
+      "refId": "A",
+      "relativeTimeRange": { "from": 600, "to": 0 },
+      "datasourceUid": "__PROM_UID__",
+      "model": {
+        "refId": "A",
+        "instant": true,
+        "expr": "max by (job) (inbox_oldest_pending_age_seconds{env!=\"loadtest\"})"
+      }
+    },
+    {
+      "refId": "B",
+      "datasourceUid": "__expr__",
+      "model": { "refId": "B", "type": "reduce", "expression": "A", "reducer": "last" }
+    },
+    {
+      "refId": "C",
+      "datasourceUid": "__expr__",
+      "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [ { "evaluator": { "type": "gt", "params": [120] } } ]
+      }
+    }
+  ]
+}

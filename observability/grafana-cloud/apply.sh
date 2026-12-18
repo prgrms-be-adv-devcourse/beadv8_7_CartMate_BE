@@ -4,6 +4,7 @@
 #   GRAFANA_URL=https://<스택>.grafana.net \
 #   GRAFANA_TOKEN=<Admin 권한 서비스 계정 토큰 (Cloud는 Editor면 알림 API 403), 실행 후 지움> \
 #   LOKI_UID=<Cloud Loki 데이터 소스 uid, 예: grafanacloud-logs> \
+#   PROM_UID=<Cloud Prometheus 데이터 소스 uid, 예: grafanacloud-prom> \
 #   bash observability/grafana-cloud/apply.sh
 #
 # 필요한 것: bash, curl, sed (Git Bash 가능). 토큰은 출력하지 않는다
@@ -12,6 +13,7 @@ set -euo pipefail
 : "${GRAFANA_URL:?GRAFANA_URL이 필요합니다}"
 : "${GRAFANA_TOKEN:?GRAFANA_TOKEN이 필요합니다}"
 : "${LOKI_UID:?LOKI_UID가 필요합니다 (Cloud Loki 데이터 소스 uid)}"
+: "${PROM_UID:?PROM_UID가 필요합니다 (Cloud Prometheus 데이터 소스 uid, 인박스 적체 알림)}"
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DASHBOARD="$DIR/../grafana/dashboards/cartmate-overview.json"
@@ -49,7 +51,7 @@ echo "대시보드 CartMate 서비스 개요: OK"
 
 # 3. 알림 규칙 (있으면 덮어쓰기)
 for f in "$DIR"/alerts/*.json; do
-  sed -e "s/__LOKI_UID__/${LOKI_UID}/g" -e "s/__FOLDER_UID__/${FOLDER_UID}/g" "$f" > "$TMP/rule.json"
+  sed -e "s/__LOKI_UID__/${LOKI_UID}/g" -e "s/__PROM_UID__/${PROM_UID}/g" -e "s/__FOLDER_UID__/${FOLDER_UID}/g" "$f" > "$TMP/rule.json"
   uid=$(sed -n 's/.*"uid": *"\([^"]*\)".*/\1/p' "$TMP/rule.json" | head -1)
   code=$(call GET "/api/v1/provisioning/alert-rules/$uid")
   if [ "$code" = "200" ]; then

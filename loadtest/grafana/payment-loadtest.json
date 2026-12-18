@@ -419,6 +419,104 @@
           "legendFormat": "DLT"
         }
       ]
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "인박스 대기 지표 (앱 메트릭: inbox_pending_events · inbox_oldest_pending_age_seconds)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "interval": "15s",
+      "title": "인박스 대기 건수 vs Kafka lag",
+      "description": "앱이 15초마다 잰 인박스 NEW 건수와 Kafka 컨슈머 lag. lag은 받자마자 인박스에 저장해서 금방 0이 되지만, 실제 대기는 인박스에 남아 있다",
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom_ds}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(inbox_pending_events{env=\"loadtest\", job=\"payment-service\"})",
+          "legendFormat": "인박스 대기 건수"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(kafka_consumergroup_lag{env=\"loadtest\", consumergroup=\"payment-service\", topic=~\"cartmate.order.order-canceled.*\"})",
+          "legendFormat": "Kafka lag"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "interval": "15s",
+      "title": "가장 오래 기다린 이벤트의 대기 시간",
+      "description": "처리 대기(NEW) 중 가장 오래된 이벤트가 받은 뒤 지금까지 기다린 시간. 빨간 선 = 운영 알림 기준(120초가 5분 이상)",
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom_ds}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(inbox_oldest_pending_age_seconds{env=\"loadtest\", job=\"payment-service\"})",
+          "legendFormat": "최대 대기 시간"
+        }
+      ]
     }
   ]
 }
