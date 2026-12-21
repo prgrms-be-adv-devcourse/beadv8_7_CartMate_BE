@@ -21,7 +21,7 @@
       "model": {
         "refId": "A",
         "instant": true,
-        "expr": "max by (job) (inbox_oldest_pending_age_seconds{env!=\"loadtest\"})"
+        "expr": "max by (job, env) (inbox_oldest_pending_age_seconds{env!=\"loadtest\"})"
       }
     },
     {

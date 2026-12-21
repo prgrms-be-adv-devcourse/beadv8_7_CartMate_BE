@@ -237,7 +237,7 @@
 
 ### 알림 기준 제안: 최대 대기 120초가 5분 이상
 
-`observability/grafana-cloud/alerts/inbox-backlog.json` (`max by (job) (inbox_oldest_pending_age_seconds{env!="loadtest"}) > 120`, `for: 5m`, warning)
+`observability/grafana-cloud/alerts/inbox-backlog.json` (`max by (job) (inbox_oldest_pending_age_seconds{env!="loadtest"}) > 120`, `for: 5m`, warning). 12-21에 `max by (job, env)`로 바꿨다(스테이징 알림을 env로 따로 보내려고, 아래 "스테이징 장애 주입")
 
 | 상황 | 최대 대기 | 120초 넘는 시간 | 알림 |
 |---|---|---|---|
@@ -248,3 +248,28 @@
 
 - 300초 기준이면 멈춤을 알아채는 데 약 10분 걸린다. 60초 기준이면 결제 몰림 같은 정상적인 일시 적체에도 울린다.
 - 로컬 Grafana(`cartmate-alerts.yaml`)에는 Prometheus가 없어서 이 알림을 넣지 않았다(파일에 이유를 적어 둠).
+
+## 스테이징 장애 주입 (k8s, 2026-12-21)
+
+캡처: [screenshots/04-staging-fault/](screenshots/04-staging-fault/) · 절차와 SQL: [staging/README.md](staging/README.md)
+
+12-18 지표 · 알림이 실제 장애를 잡는지 일부러 장애를 내서 확인했다. 운영 서버는 12-07 이후 꺼져 있어서, **운영과 같은 k8s 매니페스트로 띄운 스테이징**(Docker Desktop k8s, 결제 서비스 · MySQL · Redis · Kafka + Alloy → Grafana Cloud `env=staging`)에서 했다. 알림 규칙도 Cloud에 올린 운영 규칙 그대로다(`max by (job, env)(inbox_oldest_pending_age_seconds) > 120`, `for: 5m`, 1분마다 평가). 스테이징 알림은 정책으로 아무 데도 보내지 않고, 상태 기록(Pending · Alerting)으로 확인했다.
+
+![지표와 알림 상태](screenshots/04-staging-fault/01-timeline.png)
+
+| 단계 | 장애 | 처리 멈춘 시간 | 최대 대기 (DB) | 알림 | 기대 |
+|---|---|---|---|---|---|
+| 1. 앱 강제 종료 | 처리 중 결제 컨테이너 SIGKILL(`docker kill`). 죽은 앱의 처리 잠금(최대 5분)이 남음 | 약 5분 (18:32:14 → 18:37:2x) | 313초, 162건 | Pending 18:35:10 → Normal 18:38:10, **울리지 않음** | 짧은 정지에는 안 울림 ✅ |
+| 2. 처리만 멈춤 | 앱은 살아 있고 처리 잠금을 DB에서 15분 잡음 | 9분 (첫 이벤트 18:42:22 → 잠금 해제 18:51:24) | 546초, 300건 | Pending 18:45:10 → **Alerting 18:50:10** → Normal 18:53:10 | 약 7분 뒤 울림 ✅ |
+
+- 2단계: 첫 이벤트가 들어오고 **7분 48초 뒤 알림이 울렸다**(120초를 넘기까지 약 2분 + `for` 5분 + 1분 간격 평가 · 지표 전송). 잠금을 풀자 300건이 약 20초 만에 다 처리됐고, 3분 뒤 알림이 풀렸다. 환불 300건, 결제 300건 모두 CANCELED, 인박스 PROCESSED 300.
+- 두 단계 모두 **오류 로그는 없었다**. 기존 알림(오류 로그 · 이벤트 전달 포기)으로는 안 보이는 장애가 새 지표로만 보였다.
+- 캡처: [알림 상태 기록](screenshots/04-staging-fault/02-alert-history.png) · [2단계 알림이 울린 화면](screenshots/04-staging-fault/03-phase2-alert-firing.png) (받는 곳 `empty` = 팀 채널로 보내지 않음)
+
+### 시험하며 알게 된 것
+
+- **앱이 지표를 직접 내서, 앱이 다시 뜨는 동안 지표가 비거나 옛 값이다.** 1단계에서 재시작한 앱이 뜨는 데 약 2분 걸려, Grafana는 18:34:42까지 0을 보였다(실제로는 이미 대기 중). 처리기가 멈췄을 때보다 앱이 죽었을 때 알아채는 게 늦다.
+- **백로그가 남은 채 앱이 재시작하면 알림이 잘못 풀릴 수 있다.** 1단계 첫 시도(아래)에서 값이 NaN이 되자 알림이 Normal로 바뀌었다. 다시 울리려면 `for` 5분을 처음부터 채워야 한다. 앱이 계속 재시작하는 장애는 Pod 재시작 알림(kube-state-metrics)으로 따로 봐야 한다(다음 작업 후보).
+- **1단계 첫 시도(2,000건)는 결과에서 뺐다.** 쌓인 1,856건을 처리하는 동안 CPU가 모자라 liveness probe(timeout 1초)가 실패해 앱이 한 번 더 재시작됐다. 멈춤이 두 번 겹쳐 약 9분 적체 → 알림이 울렸다(Alerting 18:24:10). 알림 자체는 맞게 울렸지만 "짧은 정지"가 아니어서 300건으로 다시 했다. 운영 노드도 메모리가 빠듯하면 같은 일이 날 수 있다.
+- 스테이징 첫 기동 때 결제 서비스가 Alloy로 지표를 못 보내 ERROR 로그를 냈고, 그 로그로 팀 Discord의 "서비스 ERROR 급증"이 한 번 울렸다(17:37~17:40). 그래서 로그 알림 3개를 `env!~"loadtest|staging"`으로 바꾸고, 인박스 알림에 `env` 라벨을 남기고, `env = staging` 알림은 보내지 않는 정책을 맨 앞에 넣었다.
+- 운영 Alloy 메모리 한도(256Mi)로는 Docker Desktop에서 GC가 돌며 CPU를 12코어 넘게 써서 결제 응답이 6초까지 느려졌다. 스테이징만 512Mi로 올렸다(운영 서버에서는 문제가 보이지 않았음).
