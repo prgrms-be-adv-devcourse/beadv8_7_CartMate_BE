@@ -16,16 +16,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *
  * <p>ConcurrencyFailureException 하나로 두 경우를 잡는다.
  * <ul>
- *   <li>낙관적 락 실패(OptimisticLockingFailureException): 지갑 @Version이 먼저 커밋한 요청 때문에 맞지 않음</li>
- *   <li>데드락(CannotAcquireLockException): 홀딩 · 거래 내역 INSERT의 외래 키 검사가 지갑 행에 공유 락을 잡고,
- *       두 요청이 서로의 공유 락 때문에 지갑 UPDATE(배타 락)를 못 해 MySQL이 하나를 실패시킴</li>
+ *   <li>낙관적 락 실패(OptimisticLockingFailureException): 엔티티 @Version이 먼저 커밋한 요청 때문에 맞지 않음
+ *       (예: 같은 결제 · 같은 홀딩을 동시에 환불, 정산 입금과 결제가 같은 지갑에 겹침)</li>
+ *   <li>데드락(CannotAcquireLockException): MySQL이 서로 기다리는 두 트랜잭션 중 하나를 실패시킴</li>
  * </ul>
  * 두 경우 모두 트랜잭션 전체가 롤백되어 잔액은 그대로다. 그래서 "확실한 실패"이고 다시 시도하면 된다.
  *
- * <p>남은 과제: 이 처리는 응답 코드만 바꾼다. 사용자는 여전히 다시 시도해야 한다.
- * 근본 수정은 지갑 잔액을 조건부 UPDATE(WalletRepository.decreaseBalance · increaseBalance, 출금이 쓰는 방식)로
- * 먼저 바꿔 같은 지갑 요청이 순서대로 처리되게 하는 것이다(결제 차감 WalletPaymentUseCase.use, 환불 Wallet.refund).
- * 그러면 낙관적 락 실패와 외래 키 데드락이 생기지 않는다.
+ * <p>같은 지갑 결제 차감 · 환불끼리의 충돌은 2026-12에 없앴다: 잔액을 조건부 UPDATE로 홀딩 · 거래 내역 INSERT보다 먼저 바꿔
+ * 같은 지갑 요청이 지갑 행 락에서 줄을 선다(WalletPaymentUseCase). 이 처리는 그 밖의 충돌을 위해 남겨 둔다.
  */
 @Slf4j
 @RestControllerAdvice

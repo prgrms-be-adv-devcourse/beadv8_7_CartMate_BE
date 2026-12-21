@@ -1,0 +1,31 @@
+# 스테이징 관측: 운영 Alloy 설정(observability/k8s)을 그대로 쓰고 env 라벨만 staging으로 바꾼다
+#   Secret alloy-grafana-cloud(GC_TOKEN · GC_*_URL · GC_*_USER)는 README.md 2단계로 만든다
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+resources:
+  - ../../../observability/k8s
+
+patches:
+  - patch: |-
+      - op: remove
+        path: /spec/template/spec/nodeSelector
+    target: { kind: Deployment }
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: alloy }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: alloy
+                env:
+                  - name: ENV_NAME
+                    value: staging
+                # 운영 한도 256Mi로는 Docker Desktop에서 GC가 돌며 CPU를 12코어 넘게 써서 결제 서비스 응답이 6초까지 느려졌다 (12-21)
+                resources:
+                  requests: { cpu: 50m, memory: 256Mi }
+                  limits: { memory: 512Mi }

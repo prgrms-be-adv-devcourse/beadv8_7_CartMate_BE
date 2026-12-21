@@ -1,6 +1,8 @@
 package com.cartmate.cartmate.global.kafka;
 
+import com.cartmate.cartmate.global.inbox.InboxBacklogMetrics;
 import com.cartmate.cartmate.global.inbox.InboxEventRepository;
+import com.cartmate.cartmate.global.inbox.InboxMetricsProperties;
 import com.cartmate.cartmate.global.inbox.InboxProcessor;
 import com.cartmate.cartmate.global.inbox.InboxProcessorProperties;
 import com.cartmate.cartmate.global.inbox.InboxWorker;
@@ -33,7 +35,7 @@ import java.time.Duration;
 @Slf4j
 @Configuration
 @ConditionalOnProperty(name = "cartmate.kafka.enabled", havingValue = "true")
-@EnableConfigurationProperties(InboxProcessorProperties.class)
+@EnableConfigurationProperties({InboxProcessorProperties.class, InboxMetricsProperties.class})
 public class KafkaConfig {
 
     @Bean
@@ -112,8 +114,19 @@ public class KafkaConfig {
     @ConditionalOnProperty(name = "cartmate.scheduling.enabled", havingValue = "true", matchIfMissing = true)
     public InboxProcessor inboxProcessor(InboxEventRepository inboxEventRepository, InboxWorker inboxWorker,
                                          InboxProcessorProperties inboxProcessorProperties,
-                                         TraceparentSupport traceparentSupport) {
-        return new InboxProcessor(inboxEventRepository, inboxWorker, inboxProcessorProperties, traceparentSupport);
+                                         TraceparentSupport traceparentSupport,
+                                         EventEnvelopeReader envelopeReader) {
+        return new InboxProcessor(inboxEventRepository, inboxWorker, inboxProcessorProperties, traceparentSupport,
+                envelopeReader);
+    }
+
+    // MeterBinder라 actuator가 있으면 Spring Boot가 MeterRegistry에 붙인다. 재는 일은 스케줄러라 처리기와 같은 조건으로 켠다
+    @Bean
+    @ConditionalOnProperty(name = "cartmate.scheduling.enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(name = "custom.inbox.metrics.enabled", havingValue = "true", matchIfMissing = true)
+    public InboxBacklogMetrics inboxBacklogMetrics(InboxEventRepository inboxEventRepository,
+                                                   InboxMetricsProperties inboxMetricsProperties) {
+        return new InboxBacklogMetrics(inboxEventRepository, inboxMetricsProperties);
     }
 
     @Bean

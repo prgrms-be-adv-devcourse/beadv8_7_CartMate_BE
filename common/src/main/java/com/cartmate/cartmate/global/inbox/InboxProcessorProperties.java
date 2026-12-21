@@ -12,7 +12,9 @@ public record InboxProcessorProperties(
         @DefaultValue("100") int batchSize,
         @DefaultValue("15") int maxAttempts,
         @DefaultValue("PT1S") Duration initialBackoff,
-        @DefaultValue("PT10M") Duration maxBackoff
+        @DefaultValue("PT10M") Duration maxBackoff,
+        // 다른 aggregate 이벤트를 동시에 처리할 스레드 수. 1이면 예전과 같이 한 건씩 차례로. DB 커넥션 풀보다 넉넉히 작게
+        @DefaultValue("1") int concurrency
 ) {
 
     private static final int MAX_SHIFT = 30;
