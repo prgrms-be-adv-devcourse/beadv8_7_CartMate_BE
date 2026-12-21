@@ -132,6 +132,7 @@ GRAFANA_URL=https://<스택>.grafana.net GRAFANA_TOKEN=<cartmate-setup 토큰> L
    - Optional Discord settings → **Title** `{{ template "cartmate.discord.title" . }}`, **Message Content** `{{ template "cartmate.discord.message" . }}` (한국어 서식, `grafana-cloud/templates/cartmate-discord.tmpl`을 `apply.sh`가 올림)
    - Test → Save
 3. Alerting → Notification policies → 하위 정책: `grafana_folder = CartMate` → `discord-cartmate`
+   - 그보다 **앞에** `env = staging` → `empty`(보내지 않음). 스테이징 장애 주입 알림이 팀 채널로 가지 않게 한다(`loadtest/staging/README.md`). 로그 알림 3개는 쿼리에서 `env!~"loadtest|staging"`으로 뺀다
 - Slack은 교육과정 공용 워크스페이스의 앱 개수 한도 때문에 못 씀
 - Sentry → Discord: Sentry Settings → Integrations → Discord → Add Installation(팀 서버 승인) → 알림 규칙(Alerts)에 Discord 액션 + 채널 ID. **유료(Team) 플랜 전용이라 체험 기간(2026-11-30 무렵)까지만 동작**, 그 뒤엔 이메일만
 
